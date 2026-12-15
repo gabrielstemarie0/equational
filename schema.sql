@@ -9,3 +9,11 @@ CREATE TABLE IF NOT EXISTS scores (
   PRIMARY KEY (day, pid)
 );
 CREATE INDEX IF NOT EXISTS scores_day_ms ON scores (day, ms);
+
+-- Request counters for rate limiting: one row per hashed IP per day.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key   TEXT NOT NULL,
+  day   TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (key, day)
+);

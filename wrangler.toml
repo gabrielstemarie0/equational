@@ -1,0 +1,11 @@
+name = "equational"
+compatibility_date = "2024-11-01"
+
+# Cloudflare Pages: the game is served from public/, the API from functions/.
+pages_build_output_dir = "./public"
+
+# Leaderboard database (schema.sql). Declared here so no dashboard binding is needed.
+[[d1_databases]]
+binding = "DB"
+database_name = "equational"
+database_id = "7cc5a9bf-3200-4886-ab0b-5dd904f25ce6"

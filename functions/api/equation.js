@@ -7,6 +7,15 @@ const utcDay = (offset = 0) => new Date(Date.now() + offset * 864e5).toISOString
 // Time buckets (ms) for the result graph. Keep in sync with EDGES in game.js.
 const EDGES = [0, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 45000, 60000, 90000, 120000];
 const HIST_SQL = EDGES.map((lo, i) => `COALESCE(SUM(ms >= ${lo}${i + 1 < EDGES.length ? ` AND ms < ${EDGES[i + 1]}` : ""}), 0) AS b${i}`).join(", ");
+const MAX_POSTS_PER_IP_PER_DAY = 15; // a few tries, renames and shared networks, but not a flood
+async function overLimit(db, request, day) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("equational:" + ip));
+  const key = [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join(""); // hashed, so no raw IPs are stored
+  await db.prepare("DELETE FROM rate_limits WHERE day < ?").bind(utcDay(-1)).run();
+  const row = await db.prepare("INSERT INTO rate_limits (key, day, count) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET count = count + 1 RETURNING count").bind(key, day).first();
+  return row.count > MAX_POSTS_PER_IP_PER_DAY;
+}
 const cleanName = (s) => String(s ?? "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 16);
 
 async function summary(db, day, pid) {
@@ -36,6 +45,7 @@ export async function onRequest({ request, env }) {
   }
   if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
 
+  if (await overLimit(env.DB, request, utcDay())) return json({ error: "too many requests" }, 429);
   let b; try { b = await request.json(); } catch { return json({ error: "bad json" }, 400); }
   const day = b.day, name = cleanName(b.name) || "Player";
   if (!pidOk(b.pid)) return json({ error: "bad pid" }, 400);
