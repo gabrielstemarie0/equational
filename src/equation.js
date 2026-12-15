@@ -1,8 +1,8 @@
-// Daily Equation leaderboard. Needs a Cloudflare D1 database bound as DB (schema: schema.sql).
+// Equational leaderboard API. Needs a Cloudflare D1 database bound as DB (schema: schema.sql).
 // GET  /api/equation?pid=...           time histogram (20 daily bots + real players), real top 5, and your rank
 // POST /api/equation {day,pid,name,ms} submit a score (first one per player per day wins)
 // POST /api/equation {day,pid,name,rename:true} change your leaderboard name
-import { makeEquation, botTimes, BOT_COUNT } from "../../public/daily.js";
+import { makeEquation, botTimes, BOT_COUNT } from "../public/daily.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const utcDay = (offset = 0) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
