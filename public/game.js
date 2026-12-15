@@ -17,20 +17,23 @@
     return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
   const int = (r, lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
+  // Everything is built so it can be done in your head: small times tables (up to 12), small
+  // additions, and nothing bigger than about 100 anywhere in the equation.
   function makeEquation(day) {
     const r = rngFor("equational-" + day), roll = r();
     const level = roll < 0.3 ? "easy" : roll < 0.7 ? "medium" : "hard";
     if (level === "easy") {
-      if (r() < 0.5) { const x = int(r, 3, 20), b = int(r, 2, 30); return { level, text: `x + ${b} = ${x + b}`, answer: x }; }
-      const a = int(r, 2, 9), x = int(r, 3, 12); return { level, text: `${a}x = ${a * x}`, answer: x };
+      if (r() < 0.5) { const x = int(r, 3, 20), b = int(r, 2, 20); return { level, text: `x + ${b} = ${x + b}`, answer: x }; }
+      const a = int(r, 2, 9), x = int(r, 2, 12); return { level, text: `${a}x = ${a * x}`, answer: x };
     }
     if (level === "medium") {
-      const a = int(r, 2, 9);
-      if (r() < 0.5) { const x = int(r, 3, 25), b = int(r, 2, 40); return { level, text: `${a}x + ${b} = ${a * x + b}`, answer: x }; }
-      const x = int(r, 4, 25), b = int(r, 2, Math.min(40, a * x - 1)); return { level, text: `${a}x − ${b} = ${a * x - b}`, answer: x };
+      const k = int(r, 0, 2), a = int(r, 2, 6);
+      if (k === 0) { const x = int(r, 2, 12), b = int(r, 1, 20); return { level, text: `${a}x + ${b} = ${a * x + b}`, answer: x }; }
+      if (k === 1) { const x = int(r, 3, 12), b = int(r, 1, Math.min(20, a * x - 1)); return { level, text: `${a}x − ${b} = ${a * x - b}`, answer: x }; }
+      const q = int(r, 2, 12), b = int(r, 1, 20); return { level, text: `x ÷ ${a} + ${b} = ${q + b}`, answer: a * q };
     }
-    if (r() < 0.5) { const c = int(r, 2, 8), a = c + int(r, 2, 7), x = int(r, 3, 20), b = int(r, 1, 30); return { level, text: `${a}x + ${b} = ${c}x + ${b + (a - c) * x}`, answer: x }; }
-    const a = int(r, 3, 9), b = int(r, 2, 12), x = int(r, 3, 20); return { level, text: `${a}(x + ${b}) = ${a * (x + b)}`, answer: x };
+    if (r() < 0.5) { const c = int(r, 1, 4), d = int(r, 1, 3), x = int(r, 2, 12), b = int(r, 1, 15); return { level, text: `${c + d}x + ${b} = ${c === 1 ? "" : c}x + ${b + d * x}`, answer: x }; }
+    const a = int(r, 2, 5), b = int(r, 1, 9), x = int(r, 2, 12); return { level, text: `${a}(x + ${b}) = ${a * (x + b)}`, answer: x };
   }
 
   // ----- helpers -----
