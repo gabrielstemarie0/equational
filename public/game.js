@@ -57,6 +57,7 @@ import { makeEquation } from "./daily.js";
     const el = $("eq"); el.textContent = "";
     eq.lines.forEach((l) => { const d = document.createElement("div"); d.className = "line"; d.textContent = l; el.append(d); });
     buildBoxes();
+    document.body.classList.remove("intro");
     $("start").hidden = true; $("play-view").hidden = false;
     fit(); inputs[0].focus();
   }
@@ -135,6 +136,7 @@ import { makeEquation } from "./daily.js";
     });
   }
   async function finish(animated) {
+    document.body.classList.remove("intro");
     $("end").hidden = false;
     $("name").value = name;
     const fetched = (async () => {
