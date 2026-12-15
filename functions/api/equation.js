@@ -1,10 +1,13 @@
 // Daily Equation leaderboard. Needs a Cloudflare D1 database bound as DB (schema: schema.sql).
-// GET  /api/equation?pid=...           today's totals, time histogram, top 5 and (if pid has played) your rank
+// GET  /api/equation?pid=...           time histogram (20 daily bots + real players), real top 5, and your rank
 // POST /api/equation {day,pid,name,ms} submit a score (first one per player per day wins)
 // POST /api/equation {day,pid,name,rename:true} change your leaderboard name
+import { makeEquation, botTimes, BOT_COUNT } from "../../public/daily.js";
+
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const utcDay = (offset = 0) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
 // Time buckets (ms) for the result graph. Keep in sync with EDGES in game.js.
+const bucketOf = (ms) => { let i = 0; while (i + 1 < EDGES.length && ms >= EDGES[i + 1]) i++; return i; };
 const EDGES = [0, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 45000, 60000, 90000, 120000];
 const HIST_SQL = EDGES.map((lo, i) => `COALESCE(SUM(ms >= ${lo}${i + 1 < EDGES.length ? ` AND ms < ${EDGES[i + 1]}` : ""}), 0) AS b${i}`).join(", ");
 const MAX_POSTS_PER_IP_PER_DAY = 15; // a few tries, renames and shared networks, but not a flood
@@ -18,17 +21,22 @@ async function overLimit(db, request, day) {
 }
 const cleanName = (s) => String(s ?? "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 16);
 
+// Percentile pool = the day's 20 bots + every real player. The leaderboard shows real players only.
 async function summary(db, day, pid) {
+  const bots = botTimes(day, makeEquation(day).level);
   const agg = await db.prepare("SELECT COUNT(*) AS total, MIN(ms) AS best FROM scores WHERE day = ?").bind(day).first();
   const h = await db.prepare(`SELECT ${HIST_SQL} FROM scores WHERE day = ?`).bind(day).first();
   const { results } = await db.prepare("SELECT name, ms, pid FROM scores WHERE day = ? ORDER BY ms ASC, created ASC LIMIT 5").bind(day).all();
-  const out = { day, total: agg.total, best: agg.best, top: results.map((r) => ({ name: r.name, ms: r.ms, you: r.pid === pid })), me: null, hist: EDGES.map((_, i) => h["b" + i]) };
+  const hist = EDGES.map((_, i) => h["b" + i]);
+  bots.forEach((t) => { hist[bucketOf(t)]++; });
+  const out = { day, total: agg.total + BOT_COUNT, best: agg.best, top: results.map((r) => ({ name: r.name, ms: r.ms, you: r.pid === pid })), me: null, hist };
   if (pid) {
     const mine = await db.prepare("SELECT name, ms FROM scores WHERE day = ? AND pid = ?").bind(day, pid).first();
     if (mine) {
       const faster = (await db.prepare("SELECT COUNT(*) AS c FROM scores WHERE day = ? AND ms < ?").bind(day, mine.ms).first()).c;
       const slower = (await db.prepare("SELECT COUNT(*) AS c FROM scores WHERE day = ? AND ms > ?").bind(day, mine.ms).first()).c;
-      out.me = { name: mine.name, ms: mine.ms, rank: faster + 1, beaten: Math.round((slower / agg.total) * 100) };
+      const slowerAll = slower + bots.filter((t) => t > mine.ms).length;
+      out.me = { name: mine.name, ms: mine.ms, rank: faster + 1, beaten: Math.round((slowerAll / out.total) * 100) };
     }
   }
   return out;

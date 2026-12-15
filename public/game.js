@@ -1,3 +1,5 @@
+import { makeEquation } from "./daily.js";
+
 (() => {
   const $ = (id) => document.getElementById(id);
   const API = "/api/equation";
@@ -9,34 +11,8 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wait = (ms) => new Promise((r) => setTimeout(r, reduced ? Math.min(ms, 50) : ms));
 
-  // ----- daily equation (same for everyone, picked by UTC date) -----
-  const dayKey = () => new Date().toISOString().slice(0, 10);
-  const hash = (s) => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-  function rngFor(seed) {
-    let a = hash(seed);
-    return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  }
-  const int = (r, lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
-  // Everything is built so it can be done in your head: small times tables (up to 12), small
-  // additions, and nothing bigger than about 100 anywhere in the equation.
-  function makeEquation(day) {
-    const r = rngFor("equational-" + day), roll = r();
-    const level = roll < 0.3 ? "easy" : roll < 0.7 ? "medium" : "hard";
-    if (level === "easy") {
-      if (r() < 0.5) { const x = int(r, 3, 20), b = int(r, 2, 20); return { level, text: `x + ${b} = ${x + b}`, answer: x }; }
-      const a = int(r, 2, 9), x = int(r, 2, 12); return { level, text: `${a}x = ${a * x}`, answer: x };
-    }
-    if (level === "medium") {
-      const k = int(r, 0, 2), a = int(r, 2, 6);
-      if (k === 0) { const x = int(r, 2, 12), b = int(r, 1, 20); return { level, text: `${a}x + ${b} = ${a * x + b}`, answer: x }; }
-      if (k === 1) { const x = int(r, 3, 12), b = int(r, 1, Math.min(20, a * x - 1)); return { level, text: `${a}x − ${b} = ${a * x - b}`, answer: x }; }
-      const q = int(r, 2, 12), b = int(r, 1, 20); return { level, text: `x ÷ ${a} + ${b} = ${q + b}`, answer: a * q };
-    }
-    if (r() < 0.5) { const c = int(r, 1, 4), d = int(r, 1, 3), x = int(r, 2, 12), b = int(r, 1, 15); return { level, text: `${c + d}x + ${b} = ${c === 1 ? "" : c}x + ${b + d * x}`, answer: x }; }
-    const a = int(r, 2, 5), b = int(r, 1, 9), x = int(r, 2, 12); return { level, text: `${a}(x + ${b}) = ${a * (x + b)}`, answer: x };
-  }
-
   // ----- helpers -----
+  const dayKey = () => new Date().toISOString().slice(0, 10);
   const fmt = (ms) => { ms = Math.max(0, Math.floor(ms)); const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000); return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`; };
   const bucketOf = (ms) => { let i = 0; while (i + 1 < EDGES.length && ms >= EDGES[i + 1]) i++; return i; };
   const today = dayKey();
@@ -57,34 +33,64 @@
   }
 
   // ----- playing -----
+  let inputs = [], busy = false;
+  function buildBoxes() {
+    const wrap = $("boxes"); wrap.textContent = ""; inputs = [];
+    eq.vars.forEach((v, i) => {
+      const label = document.createElement("label"); label.className = "box";
+      const s = document.createElement("span"); s.textContent = v + " =";
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.inputMode = "numeric"; inp.pattern = "-?[0-9]*"; inp.autocomplete = "off";
+      inp.setAttribute("aria-label", v); inp.enterKeyHint = i < eq.vars.length - 1 ? "next" : "go";
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter" && i < inputs.length - 1) { e.preventDefault(); inputs[i + 1].focus(); } });
+      label.append(s, inp); wrap.append(label); inputs.push(inp);
+    });
+  }
   function fit() {
-    const el = $("eq"), w = el.parentElement.clientWidth - 8;
-    el.style.fontSize = Math.max(28, Math.min(120, w / (el.textContent.length * 0.64))) + "px";
+    const el = $("eq"), w = el.parentElement.clientWidth - 8, longest = Math.max(...eq.lines.map((l) => l.length));
+    const cap = [120, 88, 72][eq.lines.length - 1];
+    el.style.fontSize = Math.max(26, Math.min(cap, w / (longest * 0.64))) + "px";
   }
   addEventListener("resize", () => { if (!$("play-view").hidden) fit(); });
   function beginPlay() {
     if (!state.startedAt) { state.startedAt = Date.now(); save(); }
-    $("eq").textContent = eq.text;
+    const el = $("eq"); el.textContent = "";
+    eq.lines.forEach((l) => { const d = document.createElement("div"); d.className = "line"; d.textContent = l; el.append(d); });
+    buildBoxes();
     $("start").hidden = true; $("play-view").hidden = false;
-    fit(); $("answer").focus();
+    fit(); inputs[0].focus();
   }
   $("play").addEventListener("click", beginPlay);
+
+  async function lose() {
+    busy = true;
+    const body = document.body;
+    body.style.transition = "background-color .1s";
+    body.classList.add("lose"); $("play-view").classList.add("shake");   // red + shake
+    inputs.forEach((i) => { i.value = ""; i.readOnly = true; });          // clear what they typed
+    await wait(550);
+    body.style.transition = "background-color .35s";
+    body.classList.remove("lose"); $("play-view").classList.remove("shake");
+    inputs.forEach((i) => { i.readOnly = false; });
+    inputs[0].focus();
+    setTimeout(() => { body.style.transition = ""; }, 400);
+    busy = false;
+  }
   $("answer-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const inp = $("answer"), v = inp.value.trim();
-    if (!/^-?\d+$/.test(v) || state.ms != null) return;
-    if (Number(v) === eq.answer) {
+    if (busy || state.ms != null) return;
+    const vals = inputs.map((i) => i.value.trim()), empty = vals.findIndex((v) => !/^-?\d+$/.test(v));
+    if (empty > -1) { inputs[empty].focus(); return; }
+    if (vals.every((v, i) => Number(v) === eq.answers[i])) {
+      busy = true;
       state.ms = Date.now() - state.startedAt; save();
-      inp.classList.remove("wrong"); inp.disabled = true;
+      inputs.forEach((i) => { i.readOnly = true; });
       document.body.classList.add("win");          // screen goes green
       await wait(1100);
       $("play-view").hidden = true;
       document.body.classList.remove("win");       // ...and slowly fades back to white
       finish(true);
-    } else {
-      inp.classList.remove("wrong"); void inp.offsetWidth; inp.classList.add("wrong");
-      inp.select();
-    }
+    } else lose();
   });
 
   // ----- end screen -----
@@ -162,7 +168,7 @@
   });
   $("share").addEventListener("click", async () => {
     const pct = result && result.me ? ` · beat ${result.me.beaten}%` : "";
-    const text = `Equational ${state.day}: ${fmt(state.ms)}${pct}\n${location.origin}${location.pathname}`;
+    const text = `Equational ${state.day} (${eq.level}): ${fmt(state.ms)}${pct}\n${location.origin}${location.pathname}`;
     try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied"; } catch { $("share").textContent = "Copy failed"; }
     setTimeout(() => { $("share").textContent = "Share"; }, 1800);
   });

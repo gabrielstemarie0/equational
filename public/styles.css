@@ -1,4 +1,4 @@
-:root{--bg:#fff;--ink:#111;--mute:#6b7280;--line:#e5e7eb;--soft:#f3f4f6;--green:#3ccf74;--bad:#e5484d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root{--bg:#fff;--ink:#111;--mute:#6b7280;--line:#e5e7eb;--soft:#f3f4f6;--green:#3ccf74;--bad:#ff6b6b;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;transition:background-color 1.8s ease}
@@ -15,13 +15,18 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .play:hover{background:#000}
 .level{margin:0;font-size:.85rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
 
-.eq{width:100%;text-align:center;white-space:nowrap;font:700 64px var(--mono);letter-spacing:-.02em}
-#answer-form{display:flex;gap:10px;align-items:center;width:min(100%,420px);margin-top:12px}
-#answer{flex:1;min-width:0;border:0;border-bottom:3px solid var(--ink);border-radius:0;background:transparent;color:var(--ink);font:700 2.4rem var(--mono);text-align:center;padding:6px 0;outline:0}
-#answer:focus-visible{outline:0}
-#answer.wrong{border-color:var(--bad);animation:shake .35s}
-.go{width:48px;height:48px;padding:0;border-radius:50%;background:var(--ink);color:#fff;border-color:var(--ink);font-size:1.3rem}
-@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.eq{width:100%;text-align:center;font:700 64px var(--mono);letter-spacing:-.02em;display:flex;flex-direction:column;gap:.15em}
+.eq .line{white-space:nowrap}
+#answer-form{display:flex;gap:12px;align-items:flex-end;justify-content:center;margin-top:12px}
+.boxes{display:flex;gap:12px;justify-content:center;flex:1;max-width:420px}
+.box{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;white-space:nowrap;font:700 1.4rem var(--mono);border-bottom:3px solid var(--ink)}
+.box span{color:var(--mute)}
+.box input{flex:1;min-width:0;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;text-align:center;padding:6px 0;outline:0;border-radius:0}
+.box:focus-within{border-color:var(--green)}
+.go{width:48px;height:48px;padding:0;border-radius:50%;background:var(--ink);color:#fff;border-color:var(--ink);font-size:1.3rem;flex:none}
+body.lose{background:var(--bad)}
+.shake{animation:shake .5s}
+@keyframes shake{0%,100%{transform:none}10%,50%,90%{transform:translateX(-14px)}30%,70%{transform:translateX(14px)}}
 
 #end{flex:1;display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:24px;width:100%;max-width:480px;margin:0 auto;animation:fadein 1.6s ease both}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
@@ -44,4 +49,4 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .name-form input{flex:1;min-width:0;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit}
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--mute);font:500 .9rem var(--mono)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media(prefers-reduced-motion:reduce){body,body.win{transition-duration:.01s}#end{animation:none}.rv,.graph i{transition:none}#answer.wrong{animation:none}}
+@media(prefers-reduced-motion:reduce){body,body.win{transition-duration:.01s}#end{animation:none}.rv,.graph i{transition:none}#play-view.shake{animation:none}}

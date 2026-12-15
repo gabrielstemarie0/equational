@@ -20,8 +20,7 @@
   <section id="play-view" class="center" hidden>
     <div id="eq" class="eq"></div>
     <form id="answer-form" autocomplete="off">
-      <label for="answer" class="sr">Answer</label>
-      <input id="answer" type="text" inputmode="numeric" pattern="-?[0-9]*" autocomplete="off" enterkeyhint="go">
+      <div id="boxes" class="boxes"></div>
       <button type="submit" class="go" aria-label="Submit">→</button>
     </form>
   </section>
@@ -45,6 +44,6 @@
   </section>
 </main>
 
-<script src="game.js"></script>
+<script type="module" src="game.js"></script>
 </body>
 </html>
