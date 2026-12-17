@@ -1,5 +1,5 @@
 // Equational leaderboard API. Needs a Cloudflare D1 database bound as DB (schema: schema.sql).
-// GET  /api/equation?pid=...           time histogram (20 daily bots + real players), real top 5, and your rank
+// GET  /api/equation?pid=...           time histogram (30 daily bots + real players), real top 5, and your rank
 // POST /api/equation {day,pid,name,ms} submit a score (first one per player per day wins)
 // POST /api/equation {day,pid,name,rename:true} change your leaderboard name
 import { makeEquation, botTimes, BOT_COUNT } from "../public/daily.js";
@@ -23,7 +23,7 @@ async function overLimit(db, request, day) {
 }
 const cleanName = (s) => String(s ?? "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 16);
 
-// Percentile pool = the day's 20 bots + every real player. The leaderboard shows real players only.
+// Percentile pool = the day's 30 bots + every real player. The leaderboard shows real players only.
 async function summary(db, day, pid) {
   const bots = botTimes(day, makeEquation(day).level);
   const agg = await db.prepare("SELECT COUNT(*) AS total, MIN(ms) AS best FROM scores WHERE day = ?").bind(day).first();
@@ -38,7 +38,7 @@ async function summary(db, day, pid) {
       const faster = (await db.prepare("SELECT COUNT(*) AS c FROM scores WHERE day = ? AND ms < ?").bind(day, mine.ms).first()).c;
       const slower = (await db.prepare("SELECT COUNT(*) AS c FROM scores WHERE day = ? AND ms > ?").bind(day, mine.ms).first()).c;
       const slowerAll = slower + bots.filter((t) => t > mine.ms).length;
-      out.me = { name: mine.name, ms: mine.ms, rank: faster + 1, beaten: Math.round((slowerAll / out.total) * 100) };
+      out.me = { name: mine.name, ms: mine.ms, rank: faster + 1, beaten: Math.max(5, Math.round((slowerAll / out.total) * 100)) };
     }
   }
   return out;

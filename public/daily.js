@@ -43,13 +43,17 @@ export function makeEquation(day) {
   return { level, lines: q.lines, answers: q.answers, vars: ["x", "y", "z"].slice(0, q.answers.length) };
 }
 
-// The 20 bots that play every day. They are the base of the percentile, so "you beat X%" means something from the first player on.
-export const BOT_COUNT = 20;
+// The 30 bots that play every day. They are the base of the percentile, so "you beat X%" means something from the first player on.
+// 19 follow a lognormal around the day's typical time; 11 more are placed one per graph range, so every range
+// always holds at least one bot and the graph tapers off instead of dropping to nothing.
+export const BOT_COUNT = 30;
+const RANGES = [[1500, 3000], [3000, 5000], [5000, 7000], [7000, 10000], [10000, 15000], [15000, 20000], [20000, 30000], [30000, 45000], [45000, 60000], [60000, 90000], [90000, 119000]]; // same ranges as the graph buckets
 export function botTimes(day, level) {
   const r = rngFor("bots-" + day), median = { short: 6000, medium: 13000, long: 24000 }[level], out = [];
-  for (let i = 0; i < BOT_COUNT; i++) {
+  for (let i = 0; i < BOT_COUNT - RANGES.length; i++) {
     const g = Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
-    out.push(Math.min(119000, Math.max(2000, Math.round(median * Math.exp(0.4 * g)))));
+    out.push(Math.min(119000, Math.max(1500, Math.round(median * Math.exp(0.4 * g)))));
   }
+  RANGES.forEach(([lo, hi]) => out.push(Math.round(lo + r() * (hi - lo - 1))));
   return out;
 }
