@@ -12,7 +12,9 @@ const EDGES = [0, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 45000, 60000, 90
 const HIST_SQL = EDGES.map((lo, i) => `COALESCE(SUM(ms >= ${lo}${i + 1 < EDGES.length ? ` AND ms < ${EDGES[i + 1]}` : ""}), 0) AS b${i}`).join(", ");
 const MAX_POSTS_PER_IP_PER_DAY = 15; // a few tries, renames and shared networks, but not a flood
 async function overLimit(db, request, day) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  // Behind The Daily Station every request arrives from the Station, so use the player IP it forwards.
+  const viaStation = request.headers.get("x-daily-station") === "1";
+  const ip = (viaStation && request.headers.get("x-station-client-ip")) || request.headers.get("CF-Connecting-IP") || "unknown";
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("equational:" + ip));
   const key = [...new Uint8Array(digest)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join(""); // hashed, so no raw IPs are stored
   await db.prepare("DELETE FROM rate_limits WHERE day < ?").bind(utcDay(-1)).run();

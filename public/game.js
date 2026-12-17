@@ -2,7 +2,8 @@ import { makeEquation } from "./daily.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
-  const API = "/api/equation";
+  // Relative on purpose: on thedailystation.com/equational/ this resolves to /equational/api/equation.
+  const API = "api/equation";
   const EDGES = [0, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 45000, 60000, 90000, 120000]; // must match functions/api/equation.js
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
