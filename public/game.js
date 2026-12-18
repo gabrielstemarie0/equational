@@ -101,15 +101,20 @@ import { makeEquation } from "./daily.js";
     const ol = $("lb"); ol.textContent = "";
     const add = (cls, r, n, t) => {
       const li = document.createElement("li"); li.className = cls;
-      for (const [c, v] of [["r", r], ["n", n], ["t", t]]) { const s = document.createElement("span"); s.className = c; s.textContent = v; li.append(s); }
+      const rank = document.createElement("span"); rank.className = "r"; rank.textContent = r;
+      const who = document.createElement("span"); who.className = "n";
+      const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = n; who.append(nm);
+      if (cls === "you") { const yt = document.createElement("span"); yt.className = "yt"; yt.textContent = "(you)"; who.append(yt); }
+      const time = document.createElement("span"); time.className = "t"; time.textContent = t;
+      li.append(rank, who, time);
       ol.append(li);
     };
     if (!result) { add("you", "", name, fmt(state.ms)); return; }
     let youShown = false;
-    result.top.forEach((row, i) => { if (row.you) youShown = true; add(row.you ? "you" : "", String(i + 1), row.you ? "You" : row.name, fmt(row.ms)); });
+    result.top.forEach((row, i) => { if (row.you) youShown = true; add(row.you ? "you" : "", String(i + 1), row.you ? name : row.name, fmt(row.ms)); });
     if (!youShown && result.me) {
       const gap = document.createElement("li"); gap.className = "gap"; gap.textContent = "···"; ol.append(gap);
-      add("you", String(result.me.rank), "You", fmt(result.me.ms));
+      add("you", String(result.me.rank), name, fmt(result.me.ms));
     }
   }
   function buildGraph() {
@@ -166,8 +171,11 @@ import { makeEquation } from "./daily.js";
     e.preventDefault();
     const n = $("name").value.trim().slice(0, 16); if (!n) return;
     name = n; store.set("eq-name", n);
-    try { const r = await api("POST", { day: state.day, pid, name, rename: true }); if (r.me) result = r; } catch {}
+    $("name").blur();
     renderLeaderboard();
+    const row = document.querySelector("#lb li.you"); if (row) { row.classList.add("flash"); row.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    const sv = $("name-form").querySelector("button"); sv.textContent = "Saved"; setTimeout(() => { sv.textContent = "Save"; }, 1500);
+    try { const r = await api("POST", { day: state.day, pid, name, rename: true }); if (r.me) result = r; } catch {}
   });
   $("share").addEventListener("click", async () => {
     const pct = result && result.me ? ` · beat ${result.me.beaten}%` : "";

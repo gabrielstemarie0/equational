@@ -12,7 +12,7 @@ body.intro header{display:none}
 .title .mk{display:inline-block;height:1em;width:auto;vertical-align:-.19em;margin-right:.03em}
 .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;width:100%}
 button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 18px;border-radius:999px;min-height:44px}
-button:hover{border-color:var(--ink)}
+button:hover,.btn:hover{border-color:var(--ink)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .play{background:var(--ink);color:#fff;border-color:var(--ink);font-size:1.5rem;font-weight:700;padding:16px 64px;min-height:64px}
 .play:hover{background:#000}
@@ -53,3 +53,10 @@ body.lose{background:var(--bad)}
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--mute);font:500 .9rem var(--mono)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){body,body.win{transition-duration:.01s}#end{animation:none}.rv,.graph i{transition:none}#play-view.shake{animation:none}}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;font:inherit;text-decoration:none;border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 18px;border-radius:999px;min-height:44px}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.home{display:flex;width:max-content;margin:22px auto 8px}
+.lb .n{display:flex;gap:.4em}.lb .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb .yt{flex:none;font-weight:500;color:var(--mute)}
+@keyframes savedflash{0%{background:#d6f5e1}100%{background:var(--soft)}}
+.lb li.flash{animation:savedflash 1.2s ease-out}
