@@ -1,10 +1,9 @@
-import { makeEquation } from "./daily.js";
+import { makeEquation, binOf } from "./daily.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
   // Relative on purpose: on thedailystation.com/equational/ this resolves to /equational/api/equation.
   const API = "api/equation";
-  const EDGES = [0, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 45000, 60000, 90000, 120000]; // must match functions/api/equation.js
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -15,7 +14,6 @@ import { makeEquation } from "./daily.js";
   // ----- helpers -----
   const dayKey = () => new Date().toISOString().slice(0, 10);
   const fmt = (ms) => { ms = Math.max(0, Math.floor(ms)); const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000); return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`; };
-  const bucketOf = (ms) => { let i = 0; while (i + 1 < EDGES.length && ms >= EDGES[i + 1]) i++; return i; };
   const today = dayKey();
   const eq = makeEquation(today);
 
@@ -119,7 +117,7 @@ import { makeEquation } from "./daily.js";
   }
   function buildGraph() {
     const g = $("graph"); g.textContent = "";
-    const mine = bucketOf(state.ms), max = Math.max(1, ...result.hist);
+    const mine = binOf(state.ms, eq.level), max = Math.max(1, ...result.hist);
     result.hist.forEach((n, i) => {
       const b = document.createElement("i");
       b.className = i === mine ? "you" : i > mine ? "slower" : "";
@@ -143,6 +141,7 @@ import { makeEquation } from "./daily.js";
   }
   async function finish(animated) {
     document.body.classList.remove("intro");
+    document.body.classList.add("ended"); $("home").hidden = false;
     $("end").hidden = false;
     $("name").value = name;
     const fetched = (async () => {

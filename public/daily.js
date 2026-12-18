@@ -44,16 +44,28 @@ export function makeEquation(day) {
 }
 
 // The 30 bots that play every day. They are the base of the percentile, so "you beat X%" means something from the first player on.
-// 18 follow a lognormal around the day's typical time; 12 more are placed one per graph range, so every range
-// always holds at least one bot and the graph tapers off instead of dropping to nothing.
+// The result graph has 12 equal-width bars. How wide a bar is depends on the equation's length, and the bots are spread
+// so every bar holds at least one: short days skew right (most players quick), medium days are balanced, long days skew left.
 export const BOT_COUNT = 30;
-const RANGES = [[1500, 3000], [3000, 5000], [5000, 7000], [7000, 10000], [10000, 15000], [15000, 20000], [20000, 30000], [30000, 45000], [45000, 60000], [60000, 90000], [90000, 119000], [120000, 170000]]; // same ranges as the graph buckets
+export const BINS = 12;
+export const BIN_MS = { short: 3000, medium: 3000, long: 3500 };
+const SHAPES = {
+  short:  [4, 7, 6, 3, 2, 2, 1, 1, 1, 1, 1, 1],
+  medium: [1, 1, 2, 4, 5, 5, 4, 3, 2, 1, 1, 1],
+  long:   [1, 1, 1, 1, 1, 1, 2, 2, 3, 6, 7, 4],
+};
+// Which graph bar a time falls in; anything past the last bar's start lands in the last bar.
+export const binOf = (ms, level) => Math.min(BINS - 1, Math.max(0, Math.floor(ms / BIN_MS[level])));
 export function botTimes(day, level) {
-  const r = rngFor("bots-" + day), median = { short: 6000, medium: 13000, long: 24000 }[level], out = [];
-  for (let i = 0; i < BOT_COUNT - RANGES.length; i++) {
-    const g = Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r());
-    out.push(Math.min(119000, Math.max(1500, Math.round(median * Math.exp(0.4 * g)))));
+  const r = rngFor("bots-" + day), w = BIN_MS[level], counts = SHAPES[level].slice(), out = [];
+  // a little day-to-day variety: nudge a few bots into a neighbouring bar (never emptying one)
+  for (let k = 0; k < 3; k++) {
+    const i = Math.floor(r() * BINS), j = i + (r() < 0.5 ? -1 : 1);
+    if (j >= 0 && j < BINS && counts[i] > 1) { counts[i]--; counts[j]++; }
   }
-  RANGES.forEach(([lo, hi]) => out.push(Math.round(lo + r() * (hi - lo - 1))));
+  counts.forEach((n, i) => {
+    const lo = Math.max(i * w, 1500), hi = i === BINS - 1 ? lo + w * 1.5 : (i + 1) * w;
+    for (let c = 0; c < n; c++) out.push(Math.round(lo + r() * (hi - lo - 1)));
+  });
   return out;
 }

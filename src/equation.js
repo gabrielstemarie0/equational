@@ -2,14 +2,12 @@
 // GET  /api/equation?pid=...           time histogram (30 daily bots + real players), real top 5, and your rank
 // POST /api/equation {day,pid,name,ms} submit a score (first one per player per day wins)
 // POST /api/equation {day,pid,name,rename:true} change your leaderboard name
-import { makeEquation, botTimes, BOT_COUNT } from "../public/daily.js";
+import { makeEquation, botTimes, binOf, BOT_COUNT, BINS, BIN_MS } from "../public/daily.js";
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const utcDay = (offset = 0) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
-// Time buckets (ms) for the result graph. Keep in sync with EDGES in game.js.
-const bucketOf = (ms) => { let i = 0; while (i + 1 < EDGES.length && ms >= EDGES[i + 1]) i++; return i; };
-const EDGES = [0, 3000, 5000, 7000, 10000, 15000, 20000, 30000, 45000, 60000, 90000, 120000];
-const HIST_SQL = EDGES.map((lo, i) => `COALESCE(SUM(ms >= ${lo}${i + 1 < EDGES.length ? ` AND ms < ${EDGES[i + 1]}` : ""}), 0) AS b${i}`).join(", ");
+// Result graph: 12 equal-width time bars whose width depends on the day's level (see daily.js).
+const histSql = (w) => Array.from({ length: BINS }, (_, i) => `COALESCE(SUM(ms >= ${i * w}${i + 1 < BINS ? ` AND ms < ${(i + 1) * w}` : ""}), 0) AS b${i}`).join(", ");
 const MAX_POSTS_PER_IP_PER_DAY = 15; // a few tries, renames and shared networks, but not a flood
 async function overLimit(db, request, day) {
   // Behind The Daily Station every request arrives from the Station, so use the player IP it forwards.
@@ -25,12 +23,12 @@ const cleanName = (s) => String(s ?? "").replace(/[\u0000-\u001f<>]/g, "").trim(
 
 // Percentile pool = the day's 30 bots + every real player. The leaderboard shows real players only.
 async function summary(db, day, pid) {
-  const bots = botTimes(day, makeEquation(day).level);
+  const level = makeEquation(day).level, bots = botTimes(day, level);
   const agg = await db.prepare("SELECT COUNT(*) AS total, MIN(ms) AS best FROM scores WHERE day = ?").bind(day).first();
-  const h = await db.prepare(`SELECT ${HIST_SQL} FROM scores WHERE day = ?`).bind(day).first();
+  const h = await db.prepare(`SELECT ${histSql(BIN_MS[level])} FROM scores WHERE day = ?`).bind(day).first();
   const { results } = await db.prepare("SELECT name, ms, pid FROM scores WHERE day = ? ORDER BY ms ASC, created ASC LIMIT 5").bind(day).all();
-  const hist = EDGES.map((_, i) => h["b" + i]);
-  bots.forEach((t) => { hist[bucketOf(t)]++; });
+  const hist = Array.from({ length: BINS }, (_, i) => h["b" + i]);
+  bots.forEach((t) => { hist[binOf(t, level)]++; });
   const out = { day, total: agg.total + BOT_COUNT, best: agg.best, top: results.map((r) => ({ name: r.name, ms: r.ms, you: r.pid === pid })), me: null, hist };
   if (pid) {
     const mine = await db.prepare("SELECT name, ms FROM scores WHERE day = ? AND pid = ?").bind(day, pid).first();
