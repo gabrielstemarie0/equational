@@ -1,4 +1,4 @@
-import { makeEquation, binOf } from "./daily.js";
+import { makeEquation, binOf } from "./daily.js?v=6";
 
 (() => {
   const $ = (id) => document.getElementById(id);
