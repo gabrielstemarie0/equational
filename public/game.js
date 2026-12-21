@@ -1,4 +1,5 @@
 import { makeEquation, binOf } from "./daily.js?v=6";
+import { isBadName, NAME_ERROR } from "./namefilter.js?v=1";
 
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -20,14 +21,15 @@ import { makeEquation, binOf } from "./daily.js?v=6";
   // ----- identity + saved state -----
   let pid = store.get("eq-pid");
   if (!pid) { pid = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now().toString(16); store.set("eq-pid", pid); }
-  let name = store.get("eq-name") || "Player" + Math.floor(1000 + Math.random() * 9000);
+  let name = store.get("eq-name");
+  if (!name || isBadName(name)) { name = "Player" + Math.floor(1000 + Math.random() * 9000); store.set("eq-name", name); } // a name saved before the filter existed is replaced
   let state = store.get("eq-state");
   if (!state || state.day !== today) state = { day: today };
   const save = () => store.set("eq-state", state);
 
   async function api(method, body, query = "") {
     const res = await fetch(API + query, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
-    if (!res.ok) throw new Error("api " + res.status);
+    if (!res.ok) { const e = new Error("api " + res.status); e.status = res.status; throw e; }
     return res.json();
   }
 
@@ -166,15 +168,26 @@ import { makeEquation, binOf } from "./daily.js?v=6";
     }
     end.classList.add("t4");
   }
+  const nameErr = (msg) => { $("name-err").textContent = msg || ""; };
+  $("name").addEventListener("input", () => nameErr(""));
   $("name-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const n = $("name").value.trim().slice(0, 16); if (!n) return;
+    if (isBadName(n)) { nameErr(NAME_ERROR); return; } // nothing is saved
+    nameErr("");
+    const before = name;
     name = n; store.set("eq-name", n);
     $("name").blur();
     renderLeaderboard();
     const row = document.querySelector("#lb li.you"); if (row) { row.classList.add("flash"); row.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
     const sv = $("name-form").querySelector("button"); sv.textContent = "Saved"; setTimeout(() => { sv.textContent = "Save"; }, 1500);
-    try { const r = await api("POST", { day: state.day, pid, name, rename: true }); if (r.me) result = r; } catch {}
+    try { const r = await api("POST", { day: state.day, pid, name, rename: true }); if (r.me) result = r; }
+    catch (ex) {
+      if (ex.status === 400) { // the server refused the name: undo it
+        name = before; store.set("eq-name", before); $("name").value = n; renderLeaderboard();
+        sv.textContent = "Save"; nameErr(NAME_ERROR);
+      }
+    }
   });
   $("share").addEventListener("click", async () => {
     const pct = result && result.me ? ` · beat ${result.me.beaten}%` : "";

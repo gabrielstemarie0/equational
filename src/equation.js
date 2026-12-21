@@ -3,6 +3,7 @@
 // POST /api/equation {day,pid,name,ms} submit a score (first one per player per day wins)
 // POST /api/equation {day,pid,name,rename:true} change your leaderboard name
 import { makeEquation, botTimes, binOf, BOT_COUNT, BINS, BIN_MS } from "../public/daily.js";
+import { isBadName, shownName, NAME_ERROR } from "../public/namefilter.js"; // the same file the browser uses
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const utcDay = (offset = 0) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
@@ -29,14 +30,14 @@ async function summary(db, day, pid) {
   const { results } = await db.prepare("SELECT name, ms, pid FROM scores WHERE day = ? ORDER BY ms ASC, created ASC LIMIT 5").bind(day).all();
   const hist = Array.from({ length: BINS }, (_, i) => h["b" + i]);
   bots.forEach((t) => { hist[binOf(t, level)]++; });
-  const out = { day, total: agg.total + BOT_COUNT, best: agg.best, top: results.map((r) => ({ name: r.name, ms: r.ms, you: r.pid === pid })), me: null, hist };
+  const out = { day, total: agg.total + BOT_COUNT, best: agg.best, top: results.map((r) => ({ name: shownName(r.name), ms: r.ms, you: r.pid === pid })), me: null, hist };
   if (pid) {
     const mine = await db.prepare("SELECT name, ms FROM scores WHERE day = ? AND pid = ?").bind(day, pid).first();
     if (mine) {
       const faster = (await db.prepare("SELECT COUNT(*) AS c FROM scores WHERE day = ? AND ms < ?").bind(day, mine.ms).first()).c;
       const slower = (await db.prepare("SELECT COUNT(*) AS c FROM scores WHERE day = ? AND ms > ?").bind(day, mine.ms).first()).c;
       const slowerAll = slower + bots.filter((t) => t > mine.ms).length;
-      out.me = { name: mine.name, ms: mine.ms, rank: faster + 1, beaten: Math.max(5, Math.round((slowerAll / out.total) * 100)) };
+      out.me = { name: shownName(mine.name), ms: mine.ms, rank: faster + 1, beaten: Math.max(5, Math.round((slowerAll / out.total) * 100)) };
     }
   }
   return out;
@@ -55,13 +56,17 @@ export async function onRequest({ request, env }) {
 
   if (await overLimit(env.DB, request, utcDay())) return json({ error: "too many requests" }, 429);
   let b; try { b = await request.json(); } catch { return json({ error: "bad json" }, 400); }
-  const day = b.day, name = cleanName(b.name) || "Player";
+  const day = b.day, cleaned = cleanName(b.name);
   if (!pidOk(b.pid)) return json({ error: "bad pid" }, 400);
   if (day !== utcDay() && day !== utcDay(-1)) return json({ error: "that day is closed" }, 400);
 
   if (b.rename) {
+    // a bad name is rejected here too, so skipping the browser check gets nobody anywhere
+    if (!cleaned || isBadName(cleaned)) return json({ error: NAME_ERROR }, 400);
+    const name = cleaned;
     await env.DB.prepare("UPDATE scores SET name = ? WHERE day = ? AND pid = ?").bind(name, day, b.pid).run();
   } else {
+    const name = cleaned && !isBadName(cleaned) ? cleaned : "Player"; // a bad name never loses the score, it is saved as "Player"
     const ms = b.ms;
     if (!Number.isInteger(ms) || ms < 800 || ms > 3600000) return json({ error: "bad time" }, 400);
     await env.DB.prepare("INSERT OR IGNORE INTO scores (day, pid, name, ms, created) VALUES (?, ?, ?, ?, ?)").bind(day, b.pid, name, ms, Date.now()).run();

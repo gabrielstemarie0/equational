@@ -54,6 +54,8 @@ body.lose{background:var(--bad)}
 .name-form{display:flex;gap:8px;margin-top:14px}
 .name-form input{flex:1;min-width:0;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit}
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--mute);font:500 .9rem var(--mono)}
+.name-err{margin:6px 14px 0;min-height:0;font-size:.85rem;color:#c0392b;text-align:left}
+.name-err:empty{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:reduce){body,body.win{transition-duration:.01s}#end{animation:none}.rv,.graph i{transition:none}#play-view.shake{animation:none}}
 
