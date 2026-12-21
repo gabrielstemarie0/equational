@@ -61,11 +61,6 @@ body.lose{background:var(--bad)}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;font:inherit;text-decoration:none;border:1px solid var(--line);background:#fff;color:var(--ink);padding:10px 18px;border-radius:999px;min-height:44px}
 .btn:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-.home{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px);z-index:5;min-height:36px;padding:6px 14px;font-size:.85rem}
-.home[hidden]{display:none}
-.btn.home{background:#111;color:#fff;border-color:#111;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.btn.home:hover{background:#000;border-color:#000}
-.btn.home:focus-visible{outline:2px solid #111;outline-offset:3px}
 @media(max-width:600px){body.ended header{margin-top:46px}}
 .lb .n{display:flex;gap:.4em}.lb .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb .yt{flex:none;font-weight:500;color:var(--mute)}
 @keyframes savedflash{0%{background:#d6f5e1}100%{background:var(--soft)}}

@@ -143,7 +143,7 @@ import { isBadName, NAME_ERROR } from "./namefilter.js?v=1";
   }
   async function finish(animated) {
     document.body.classList.remove("intro");
-    document.body.classList.add("ended"); $("home").hidden = false;
+    document.body.classList.add("ended");
     $("end").hidden = false;
     $("name").value = name;
     const fetched = (async () => {
